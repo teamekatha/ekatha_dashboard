@@ -10,6 +10,9 @@ import type {
   MatchStatus,
   VerificationStatus,
 } from "@/lib/types";
+import Button from "@/components/ui/Button";
+import { MATCH_LABEL } from "./matchStatus";
+import { printComparisonMatrix, type ComparisonPrintMeta } from "./comparisonPrint";
 
 /**
  * Shared vocabulary for showing verification state.
@@ -152,13 +155,13 @@ function ValueCell({ label, value }: { label: string; value: string }) {
 // ─────────────────────── cross-document comparison ───────────────────────
 
 const MATCH_STYLE: Record<MatchStatus, { label: string; cls: string }> = {
-  MATCHED: { label: "Matched", cls: "bg-emerald-100 text-emerald-800" },
-  FOUND: { label: "Found", cls: "bg-emerald-100 text-emerald-800" },
-  MISMATCH: { label: "Mismatch", cls: "bg-rose-100 text-rose-800" },
-  REVIEW: { label: "Check", cls: "bg-amber-100 text-amber-800" },
-  NOT_FOUND: { label: "Not found", cls: "bg-rose-50 text-rose-700" },
-  SINGLE_SOURCE: { label: "One source", cls: "bg-blue-50 text-blue-700" },
-  NA: { label: "N/A", cls: "bg-surface text-muted" },
+  MATCHED: { label: MATCH_LABEL.MATCHED, cls: "bg-emerald-100 text-emerald-800" },
+  FOUND: { label: MATCH_LABEL.FOUND, cls: "bg-emerald-100 text-emerald-800" },
+  MISMATCH: { label: MATCH_LABEL.MISMATCH, cls: "bg-rose-100 text-rose-800" },
+  REVIEW: { label: MATCH_LABEL.REVIEW, cls: "bg-amber-100 text-amber-800" },
+  NOT_FOUND: { label: MATCH_LABEL.NOT_FOUND, cls: "bg-rose-50 text-rose-700" },
+  SINGLE_SOURCE: { label: MATCH_LABEL.SINGLE_SOURCE, cls: "bg-blue-50 text-blue-700" },
+  NA: { label: MATCH_LABEL.NA, cls: "bg-surface text-muted" },
 };
 
 export function MatchBadge({ status }: { status: MatchStatus }) {
@@ -186,72 +189,96 @@ export function MatchBadge({ status }: { status: MatchStatus }) {
  * which is not the same as a disagreement, so it renders as an explicit "N/A"
  * rather than as empty space.
  */
-export function ComparisonTable({ matrix }: { matrix: ComparisonMatrix }) {
+export function ComparisonTable({
+  matrix,
+  printMeta,
+}: {
+  matrix: ComparisonMatrix;
+  /** Who the sheet is about. Omit and the export button is not offered. */
+  printMeta?: ComparisonPrintMeta;
+}) {
   if (matrix.columns.length === 0) {
     return <p className="text-sm text-muted">No documents to compare on this application.</p>;
   }
 
   return (
-    // The table has a column per document and cannot narrow indefinitely; it
-    // scrolls inside its own frame so the page never scrolls sideways.
-    <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-sm">
-      <table className="w-full min-w-[760px] border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-line bg-surface text-left">
-            <th className="px-4 py-3 text-xs font-bold uppercase tracking-wide text-muted">
-              Parameter
-            </th>
-            {matrix.columns.map((c) => (
-              <th
-                key={c.docType}
-                className="border-l border-line px-4 py-3 text-xs font-bold uppercase tracking-wide text-muted"
-              >
-                <span className="mr-1.5">{DOC_TYPE_META[c.docType]?.icon}</span>
-                {c.label}
-              </th>
-            ))}
-            <th className="border-l border-line px-4 py-3 text-xs font-bold uppercase tracking-wide text-muted">
-              Verification
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {matrix.rows.map((row) => (
-            <tr key={row.key} className="border-b border-line last:border-b-0 align-top">
-              <th className="bg-surface/60 px-4 py-3 text-left text-sm font-semibold text-ink">
-                {row.label}
-                {row.formValue && (
-                  <span className="mt-1 block max-w-[180px] text-[11px] font-normal leading-snug text-muted">
-                    On the form: {row.formValue}
-                  </span>
-                )}
-              </th>
+    <div>
+      {/* The export sits on the table, not with the page's other exports: this
+          sheet is the table and nothing else, and the reviewer wanting it is
+          looking at the table when they want it. */}
+      {printMeta && (
+        <div className="mb-2 flex justify-end">
+          <Button
+            variant="ghost"
+            onClick={() => printComparisonMatrix(matrix, printMeta)}
+            title="Opens the print dialog — choose “Save as PDF” to keep a copy"
+          >
+            ⬇ Export table as PDF
+          </Button>
+        </div>
+      )}
 
-              {matrix.columns.map((c) => {
-                const value = row.cells[c.docType];
-                return (
-                  <td key={c.docType} className="border-l border-line px-4 py-3">
-                    {value ? (
-                      <span className="break-words text-ink">{value}</span>
-                    ) : (
-                      <span className="text-xs text-muted">N/A</span>
-                    )}
-                  </td>
-                );
-              })}
-
-              <td className="border-l border-line px-4 py-3">
-                <MatchBadge status={row.status} />
-                {row.detail && (
-                  <p className="mt-1.5 max-w-[240px] text-[11px] leading-snug text-muted">
-                    {row.detail}
-                  </p>
-                )}
-              </td>
+      {/* The table has a column per document and cannot narrow indefinitely; it
+          scrolls inside its own frame so the page never scrolls sideways. */}
+      <div className="overflow-x-auto rounded-2xl border border-line bg-white shadow-sm">
+        <table className="w-full min-w-[760px] border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-line bg-surface text-left">
+              <th className="px-4 py-3 text-xs font-bold uppercase tracking-wide text-muted">
+                Parameter
+              </th>
+              {matrix.columns.map((c) => (
+                <th
+                  key={c.docType}
+                  className="border-l border-line px-4 py-3 text-xs font-bold uppercase tracking-wide text-muted"
+                >
+                  <span className="mr-1.5">{DOC_TYPE_META[c.docType]?.icon}</span>
+                  {c.label}
+                </th>
+              ))}
+              <th className="border-l border-line px-4 py-3 text-xs font-bold uppercase tracking-wide text-muted">
+                Verification
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {matrix.rows.map((row) => (
+              <tr key={row.key} className="border-b border-line last:border-b-0 align-top">
+                <th className="bg-surface/60 px-4 py-3 text-left text-sm font-semibold text-ink">
+                  {row.label}
+                  {row.formValue && (
+                    <span className="mt-1 block max-w-[180px] text-[11px] font-normal leading-snug text-muted">
+                      On the form: {row.formValue}
+                    </span>
+                  )}
+                </th>
+
+                {matrix.columns.map((c) => {
+                  const value = row.cells[c.docType];
+                  return (
+                    <td key={c.docType} className="border-l border-line px-4 py-3">
+                      {value ? (
+                        <span className="break-words text-ink">{value}</span>
+                      ) : (
+                        <span className="text-xs text-muted">N/A</span>
+                      )}
+                    </td>
+                  );
+                })}
+
+                <td className="border-l border-line px-4 py-3">
+                  <MatchBadge status={row.status} />
+                  {row.detail && (
+                    <p className="mt-1.5 max-w-[240px] text-[11px] leading-snug text-muted">
+                      {row.detail}
+                    </p>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

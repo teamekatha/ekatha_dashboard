@@ -240,7 +240,14 @@ export default function ApplicationDetailPage({
           title="Document comparison"
           subtitle="Every value as each document states it, and whether they agree"
         >
-          <ComparisonTable matrix={data.comparison} />
+          <ComparisonTable
+            matrix={data.comparison}
+            printMeta={{
+              applicant: data.form.beneficiaryName || "Application",
+              reference: data.id,
+              submittedAt: data.createdAt,
+            }}
+          />
           <p className="mt-2 text-xs text-muted">
             Read across each row. Anything marked <strong>Mismatch</strong> or{" "}
             <strong>Check</strong> needs your eyes on the scans before this application is approved.
