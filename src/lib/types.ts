@@ -161,6 +161,8 @@ export interface CheckSummary {
 /** Row shape for the applications list. */
 export interface ApplicationRow {
   id: string;
+  /** `EKA-2026-4F3A9C2B` — what the printed record and the exported file call it. */
+  applicationNo: string;
   createdAt: string;
   status: SubmissionStatus;
   verificationStatus: VerificationStatus;
@@ -247,6 +249,8 @@ export interface ApplicationFormFieldDef {
 
 export interface ApplicationDetail {
   id: string;
+  /** `EKA-2026-4F3A9C2B` — what the printed record and the exported file call it. */
+  applicationNo: string;
   type: SubmissionType;
   status: SubmissionStatus;
   createdAt: string;

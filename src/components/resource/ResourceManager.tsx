@@ -1,11 +1,13 @@
 "use client";
 
 import useSWR from "swr";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { api } from "@/lib/api";
+import { useLoadError } from "@/lib/useLoadError";
 import { useToast } from "@/components/ui/Toast";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
+import ErrorNote from "@/components/ui/ErrorNote";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ImageUpload from "@/components/ui/ImageUpload";
 import { Field, TextInput, TextArea, Select } from "@/components/ui/Field";
@@ -31,12 +33,7 @@ export default function ResourceManager<T extends ResourceItem>({
   } = useSWR<T[]>(cacheKey, api);
 
   const safeItems = items || [];
-
-  useEffect(() => {
-    if (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to load");
-    }
-  }, [error, toast]);
+  const loadError = useLoadError(error, `Failed to load ${config.title ?? "content"}`);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<T | null>(null);
@@ -165,12 +162,21 @@ export default function ResourceManager<T extends ResourceItem>({
     <>
       {!loading && banner ? banner(safeItems) : null}
       <div className="flex flex-col gap-3">
+        {loadError && <ErrorNote message={loadError} onRetry={() => void mutate()} />}
         {loading ? (
           <ListSkeleton />
         ) : safeItems.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line bg-white/50 py-16 text-center text-sm text-muted">
-            No {config.singular.toLowerCase()} yet. Click “Add {config.singular}”
-            to create one.
+            {/* Inviting someone to add their first item when the list merely
+                failed to load is how duplicate content gets created. */}
+            {loadError ? (
+              <>This list couldn&rsquo;t be loaded, so it isn&rsquo;t necessarily empty.</>
+            ) : (
+              <>
+                No {config.singular.toLowerCase()} yet. Click “Add {config.singular}”
+                to create one.
+              </>
+            )}
           </div>
         ) : (
           safeItems.map((item, i) => (

@@ -7,7 +7,9 @@ import useSWR from "swr";
 import PageHeader from "@/components/shell/PageHeader";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
+import ErrorNote from "@/components/ui/ErrorNote";
 import { api, downloadFile } from "@/lib/api";
+import { useLoadError } from "@/lib/useLoadError";
 import { useToast } from "@/components/ui/Toast";
 import {
   VerificationBadge,
@@ -51,9 +53,7 @@ export default function ApplicationDetailPage({
   const [rerunning, setRerunning] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  useEffect(() => {
-    if (error) toast.error(error instanceof Error ? error.message : "Failed to load application");
-  }, [error, toast]);
+  const loadError = useLoadError(error, "Failed to load application");
 
   async function rerunOcr() {
     setRerunning(true);
@@ -83,6 +83,21 @@ export default function ApplicationDetailPage({
   if (isLoading) {
     return <div className="p-10 text-center text-sm text-muted">Loading application…</div>;
   }
+  // An application that could not be fetched is not an application that does not
+  // exist, and saying so would send a reviewer looking for a record that is
+  // sitting there fine.
+  if (!data && loadError) {
+    return (
+      <div className="p-6">
+        <ErrorNote message={loadError} onRetry={() => void mutate()} />
+        <div className="mt-4 text-center">
+          <Link href="/applications" className="text-sm font-semibold text-saffron">
+            ← All applications
+          </Link>
+        </div>
+      </div>
+    );
+  }
   if (!data) {
     return (
       <div className="p-10 text-center text-sm text-muted">
@@ -108,7 +123,9 @@ export default function ApplicationDetailPage({
 
       <PageHeader
         title={data.form.beneficiaryName || "Application"}
-        subtitle={`Reference ${data.id} · submitted ${new Date(data.createdAt).toLocaleString("en-IN")}`}
+        // The number, not the raw id: it is what the printed record and the
+        // exported file carry, and what the search box takes back.
+        subtitle={`Application no. ${data.applicationNo} · submitted ${new Date(data.createdAt).toLocaleString("en-IN")}`}
         action={
           <div className="flex flex-wrap gap-2">
             <Button variant="ghost" onClick={exportWorkbook} loading={exporting}>

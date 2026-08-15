@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import useSWR from "swr";
 import PageHeader from "@/components/shell/PageHeader";
 import Button from "@/components/ui/Button";
+import ErrorNote from "@/components/ui/ErrorNote";
 import { api } from "@/lib/api";
+import { useLoadError } from "@/lib/useLoadError";
 import { useToast } from "@/components/ui/Toast";
 import { useAuth } from "@/lib/auth";
 import type { AdminUserRow, Role } from "@/lib/types";
@@ -50,12 +52,7 @@ export default function UsersPage() {
 
   const users = data?.users || [];
   const pageKeys = data?.pageKeys || [];
-
-  useEffect(() => {
-    if (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to load users");
-    }
-  }, [error, toast]);
+  const loadError = useLoadError(error, "Failed to load users");
 
   // Client-side filter
   const filteredUsers = users.filter((u) => {
@@ -163,6 +160,7 @@ export default function UsersPage() {
 
       {/* Users List */}
       <div className="space-y-3">
+        {loadError && <ErrorNote message={loadError} onRetry={() => void mutate()} />}
         {isLoading ? (
           <div className="flex h-48 items-center justify-center">
             <div className="text-center space-y-2">

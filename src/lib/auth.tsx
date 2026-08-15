@@ -7,7 +7,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { api, clearToken } from "./api";
+import { api, clearStoredSession, AUTH_CACHE_KEY } from "./api";
 import type { DashUser } from "./types";
 
 interface AuthState {
@@ -19,9 +19,6 @@ interface AuthState {
 }
 
 const AuthContext = createContext<AuthState | null>(null);
-
-const AUTH_CACHE_KEY = "ekatha_auth";
-const SWR_CACHE_KEY = "ekatha_swr_cache";
 
 interface CachedAuth {
   user: DashUser;
@@ -63,8 +60,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setAllowedPages(pages);
       writeCachedAuth({ user: data.user, allowedPages: pages });
     } catch {
-      clearToken();
-      writeCachedAuth(null);
+      // Whatever went wrong, this browser is not holding a usable session:
+      // drop it and let the layout send them to log in. `api()` has already
+      // started that navigation if the server answered 401.
+      clearStoredSession();
       setUser(null);
       setAllowedPages([]);
     } finally {
@@ -90,14 +89,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const logout = useCallback(() => {
-    clearToken();
-    writeCachedAuth(null);
-    // Drop cached content so the next account on this machine starts clean.
-    try {
-      window.localStorage.removeItem(SWR_CACHE_KEY);
-    } catch {
-      // ignore
-    }
+    // Token, cached identity and cached content together, so the next account
+    // on this machine starts clean.
+    clearStoredSession();
     setUser(null);
     setAllowedPages([]);
     window.location.href = "/login";

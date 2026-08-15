@@ -3,6 +3,7 @@
 import { SWRConfig } from "swr";
 import type { Cache } from "swr";
 import type { ReactNode } from "react";
+import { ApiError } from "./api";
 
 const CACHE_STORAGE_KEY = "ekatha_swr_cache";
 
@@ -64,6 +65,19 @@ export function SWRProvider({ children }: { children: ReactNode }) {
         revalidateOnReconnect: true,
         keepPreviousData: true,
         dedupingInterval: 2000,
+
+        /**
+         * Retrying only makes sense for a failure that might not happen again.
+         * A 401 means the session is over and the app is already navigating to
+         * the login page; a 403 means this account will never be allowed; a 404
+         * means it isn't there. Retrying those produced nothing but a fresh
+         * failure — and, before the toast provider learned to dedupe, a fresh
+         * red box — every few seconds for as long as the page stayed open.
+         * Network errors and 5xx still retry, because those do recover.
+         */
+        shouldRetryOnError: (error: unknown) =>
+          !(error instanceof ApiError && error.status >= 400 && error.status < 500),
+        errorRetryCount: 5,
       }}
     >
       {children}

@@ -1,17 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import PageHeader from "@/components/shell/PageHeader";
 import Button from "@/components/ui/Button";
+import ErrorNote from "@/components/ui/ErrorNote";
 import { api, downloadFile } from "@/lib/api";
+import { useLoadError } from "@/lib/useLoadError";
 import { useToast } from "@/components/ui/Toast";
 import {
   VerificationBadge,
   DecisionBadge,
   CheckBar,
 } from "@/components/applications/VerificationUi";
+import SearchBox from "@/components/applications/SearchBox";
 import type { ApplicationRow, VerificationStatus, HumanDecision } from "@/lib/types";
 
 type VerificationFilter = VerificationStatus | "ALL";
@@ -37,17 +40,24 @@ export default function ApplicationsPage() {
   const toast = useToast();
   const [verification, setVerification] = useState<VerificationFilter>("ALL");
   const [decision, setDecision] = useState<DecisionFilter>("ALL");
+  const [search, setSearch] = useState("");
   const [exporting, setExporting] = useState(false);
 
   const query = new URLSearchParams();
   if (verification !== "ALL") query.set("verification", verification);
   if (decision !== "ALL") query.set("decision", decision);
+  if (search) query.set("q", search);
   const qs = query.toString();
 
-  const { data, error, isLoading } = useSWR<ApplicationRow[]>(
+  const { data, error, isLoading, mutate } = useSWR<ApplicationRow[]>(
     `/api/applications${qs ? `?${qs}` : ""}`,
     api,
     {
+      // Each keystroke pause is a new key and so a new request. Holding the last
+      // rows on screen keeps the table from collapsing to "Loading…" while the
+      // next result is in flight — the difference between a list that filters
+      // and a list that blinks.
+      keepPreviousData: true,
       // OCR runs in the background after submission; refresh so a row that is
       // still PROCESSING lands on its final status without a manual reload.
       refreshInterval: (rows) =>
@@ -58,10 +68,7 @@ export default function ApplicationsPage() {
   );
 
   const items = data ?? [];
-
-  useEffect(() => {
-    if (error) toast.error(error instanceof Error ? error.message : "Failed to load applications");
-  }, [error, toast]);
+  const loadError = useLoadError(error, "Failed to load applications");
 
   async function exportAll() {
     setExporting(true);
@@ -111,6 +118,7 @@ export default function ApplicationsPage() {
       )}
 
       <div className="mb-5 space-y-3">
+        <SearchBox onChange={setSearch} resultCount={isLoading ? undefined : items.length} />
         <FilterRow
           label="Verification"
           options={VERIFICATION_FILTERS}
@@ -125,19 +133,32 @@ export default function ApplicationsPage() {
         />
       </div>
 
+      {loadError && (
+        <div className="mb-5">
+          <ErrorNote message={loadError} onRetry={() => void mutate()} />
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         {isLoading ? (
           <div className="p-10 text-center text-sm text-muted">Loading…</div>
         ) : items.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted">
-            No applications match these filters.
+            {/* Never "no applications" when the truth is that the list could not
+                be fetched — the note above says so, and this must not contradict it. */}
+            {loadError
+              ? "The list couldn't be loaded."
+              : search
+                ? `Nothing matches “${search}”. Application numbers look like EKA-2026-4F3A9C2B.`
+                : "No applications match these filters."}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] text-sm">
+            <table className="w-full min-w-[1020px] text-sm">
               <thead className="bg-surface text-left text-xs uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-5 py-3">Beneficiary</th>
+                  <th className="px-5 py-3">Application no.</th>
                   <th className="px-5 py-3">Submitted</th>
                   <th className="px-5 py-3">Docs</th>
                   <th className="px-5 py-3">Automated checks</th>
@@ -159,6 +180,9 @@ export default function ApplicationsPage() {
                         )}
                       </div>
                       <div className="text-xs text-muted">{a.mobile || "No mobile"}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-muted">
+                      {a.applicationNo}
                     </td>
                     <td className="px-5 py-3 text-muted">
                       {new Date(a.createdAt).toLocaleDateString("en-IN", {

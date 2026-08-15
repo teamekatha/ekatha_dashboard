@@ -1,11 +1,13 @@
 "use client";
 
-import { useState, useEffect, use } from "react";
+import { useState, use } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import PageHeader from "@/components/shell/PageHeader";
 import Button from "@/components/ui/Button";
+import ErrorNote from "@/components/ui/ErrorNote";
 import { api, downloadFile } from "@/lib/api";
+import { useLoadError } from "@/lib/useLoadError";
 import { useToast } from "@/components/ui/Toast";
 import { DecisionBadge, DOC_TYPE_META, humaniseKey } from "@/components/applications/VerificationUi";
 import type { ApplicationDetail, VerifiedDocument } from "@/lib/types";
@@ -78,11 +80,11 @@ export default function VerifiedRecordPage({ params }: { params: Promise<{ id: s
   const toast = useToast();
   const [printing, setPrinting] = useState(false);
 
-  const { data, error, isLoading } = useSWR<ApplicationDetail>(`/api/applications/${id}`, api);
-
-  useEffect(() => {
-    if (error) toast.error(error instanceof Error ? error.message : "Failed to load the record");
-  }, [error, toast]);
+  const { data, error, isLoading, mutate } = useSWR<ApplicationDetail>(
+    `/api/applications/${id}`,
+    api,
+  );
+  const loadError = useLoadError(error, "Failed to load the record");
 
   async function printRecord() {
     setPrinting(true);
@@ -97,6 +99,19 @@ export default function VerifiedRecordPage({ params }: { params: Promise<{ id: s
   }
 
   if (isLoading) return <div className="p-10 text-center text-sm text-muted">Loading record…</div>;
+  // "Not found" is a claim about the archive; this is a failure to ask it.
+  if (!data && loadError) {
+    return (
+      <div className="p-6">
+        <ErrorNote message={loadError} onRetry={() => void mutate()} />
+        <div className="mt-4 text-center">
+          <Link href="/applications/verified" className="text-sm font-semibold text-saffron">
+            ← Back to verified records
+          </Link>
+        </div>
+      </div>
+    );
+  }
   if (!data) {
     return (
       <div className="p-10 text-center text-sm text-muted">
@@ -153,7 +168,7 @@ export default function VerifiedRecordPage({ params }: { params: Promise<{ id: s
 
       <PageHeader
         title={data.form.beneficiaryName || "Verified record"}
-        subtitle={`Reference ${data.id} · received ${new Date(data.createdAt).toLocaleDateString("en-IN", { dateStyle: "long" })}`}
+        subtitle={`Application no. ${data.applicationNo} · received ${new Date(data.createdAt).toLocaleDateString("en-IN", { dateStyle: "long" })}`}
         action={
           <div className="flex flex-wrap gap-2">
             <Link

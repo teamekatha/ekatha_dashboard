@@ -46,6 +46,33 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const SECTION_ORDER: NavItem["section"][] = ["Main", "Admin"];
 
+/** Every route the nav knows about, longest first, so `/a/b` beats `/a`. */
+const ROUTES: Array<{ href: string; pageKey: string }> = NAV_ITEMS.flatMap((item) => [
+  { href: item.href, pageKey: item.pageKey },
+  ...(item.children ?? []).map((c) => ({ href: c.href, pageKey: c.pageKey })),
+]).sort((a, b) => b.href.length - a.href.length);
+
+/**
+ * Which permission a path needs, or null if this route is not gated.
+ *
+ * Hiding an item from the sidebar is not access control — the URL is still
+ * typeable, and a bookmark outlives a permission change. This is what lets the
+ * dashboard layout decide *before rendering* whether a page may open, instead of
+ * letting it mount, fire its requests, collect a 403 from each one and report
+ * that as a row of failures.
+ *
+ * Unknown routes return null and are left alone: a page this map has not been
+ * taught about should still open, and the API refuses it regardless — the server
+ * is the boundary, this is the user experience of it.
+ */
+export function pageKeyForPath(pathname: string): string | null {
+  if (pathname === "/") return "overview";
+  const match = ROUTES.find(
+    (r) => r.href !== "/" && (pathname === r.href || pathname.startsWith(`${r.href}/`)),
+  );
+  return match?.pageKey ?? null;
+}
+
 /**
  * Maps a nav href to the SWR key its page fetches, so the sidebar can warm the
  * cache on hover. Only routes with a known, safe GET endpoint are listed; a

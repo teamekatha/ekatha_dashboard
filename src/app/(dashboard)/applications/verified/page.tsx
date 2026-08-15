@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import PageHeader from "@/components/shell/PageHeader";
 import Button from "@/components/ui/Button";
+import ErrorNote from "@/components/ui/ErrorNote";
 import { api, downloadFile } from "@/lib/api";
+import { useLoadError } from "@/lib/useLoadError";
 import { useToast } from "@/components/ui/Toast";
 import { DecisionBadge } from "@/components/applications/VerificationUi";
+import SearchBox from "@/components/applications/SearchBox";
 import type { VerifiedApplicationRow, HumanDecision } from "@/lib/types";
 
 /**
@@ -30,18 +33,21 @@ const FILTERS: Array<{ value: DecisionFilter; label: string }> = [
 export default function VerifiedApplicationsPage() {
   const toast = useToast();
   const [decision, setDecision] = useState<DecisionFilter>("ALL");
+  const [search, setSearch] = useState("");
   const [exporting, setExporting] = useState(false);
 
-  const { data, error, isLoading } = useSWR<VerifiedApplicationRow[]>(
-    `/api/applications/verified${decision === "ALL" ? "" : `?decision=${decision}`}`,
+  const query = new URLSearchParams();
+  if (decision !== "ALL") query.set("decision", decision);
+  if (search) query.set("q", search);
+  const qs = query.toString();
+
+  const { data, error, isLoading, mutate } = useSWR<VerifiedApplicationRow[]>(
+    `/api/applications/verified${qs ? `?${qs}` : ""}`,
     api,
   );
 
   const items = data ?? [];
-
-  useEffect(() => {
-    if (error) toast.error(error instanceof Error ? error.message : "Failed to load verified records");
-  }, [error, toast]);
+  const loadError = useLoadError(error, "Failed to load verified records");
 
   async function exportAll() {
     setExporting(true);
@@ -78,6 +84,14 @@ export default function VerifiedApplicationsPage() {
         <StatCard label="Rejected" value={items.length - approved} tone="rose" />
       </div>
 
+      <div className="mb-3">
+        <SearchBox
+          onChange={setSearch}
+          resultCount={isLoading ? undefined : items.length}
+          placeholder="Search records by application no., name or mobile…"
+        />
+      </div>
+
       <div className="mb-5 flex flex-wrap items-center gap-2">
         <span className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wide text-muted">
           Decision
@@ -95,22 +109,40 @@ export default function VerifiedApplicationsPage() {
         ))}
       </div>
 
+      {loadError && (
+        <div className="mb-5">
+          <ErrorNote message={loadError} onRetry={() => void mutate()} />
+        </div>
+      )}
+
       <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         {isLoading ? (
           <div className="p-10 text-center text-sm text-muted">Loading…</div>
         ) : items.length === 0 ? (
           <div className="p-10 text-center text-sm text-muted">
-            No applications have been through human verification yet.{" "}
-            <Link href="/applications" className="font-semibold text-saffron">
-              Go to the review queue
-            </Link>
+            {loadError ? (
+              "The records couldn't be loaded."
+            ) : search ? (
+              <>
+                No record matches “{search}”. Application numbers look like EKA-2026-4F3A9C2B; a
+                record only appears here once a reviewer has signed it off.
+              </>
+            ) : (
+              <>
+                No applications have been through human verification yet.{" "}
+                <Link href="/applications" className="font-semibold text-saffron">
+                  Go to the review queue
+                </Link>
+              </>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-sm">
+            <table className="w-full min-w-[980px] text-sm">
               <thead className="bg-surface text-left text-xs uppercase tracking-wide text-muted">
                 <tr>
                   <th className="px-5 py-3">Beneficiary</th>
+                  <th className="px-5 py-3">Application no.</th>
                   <th className="px-5 py-3">Submitted</th>
                   <th className="px-5 py-3">Decision</th>
                   <th className="px-5 py-3">Verified on</th>
@@ -131,6 +163,9 @@ export default function VerifiedApplicationsPage() {
                         )}
                       </div>
                       <div className="text-xs text-muted">{a.mobile || "No mobile"}</div>
+                    </td>
+                    <td className="whitespace-nowrap px-5 py-3 font-mono text-xs text-muted">
+                      {a.applicationNo}
                     </td>
                     <td className="px-5 py-3 text-muted">
                       {new Date(a.createdAt).toLocaleDateString("en-IN", {
