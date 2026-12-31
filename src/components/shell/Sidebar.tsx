@@ -198,7 +198,7 @@ export default function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="px-5 py-4 text-[11px] text-cream/30">
-        Team Ekata · Content control
+        Team Ekatha · Content control
       </div>
     </aside>
   );

@@ -8,7 +8,7 @@ export default function AboutPage() {
     <>
       <PageHeader
         title="About"
-        subtitle="The two photos shown in the “About Team Ekata” section."
+        subtitle="The two photos shown in the “About Team Ekatha” section."
       />
       <HomeTextEditor
         endpoint="about"

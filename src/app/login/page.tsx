@@ -110,7 +110,7 @@ export default function LoginPage() {
         <p className="mt-1 mb-6 text-sm text-muted">
           {mode === "otp"
             ? `Enter the 6-digit code sent to ${email}.`
-            : "Staff sign-in for Team Ekata content."}
+            : "Staff sign-in for Team Ekatha content."}
         </p>
 
         <form onSubmit={submit} className="flex flex-col gap-4">

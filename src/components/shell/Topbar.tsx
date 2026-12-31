@@ -18,7 +18,7 @@ export default function Topbar({ onMenu }: { onMenu?: () => void }) {
       </button>
 
       <div className="hidden text-sm text-muted lg:block">
-        Manage the Team Ekata homepage content
+        Manage the Team Ekatha homepage content
       </div>
 
       <div className="flex items-center gap-4">

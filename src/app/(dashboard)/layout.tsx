@@ -72,7 +72,7 @@ export default function DashboardLayout({
           </h1>
           <p className="mt-2 text-sm text-muted">
             Your account isn&rsquo;t authorised for the admin dashboard. If you
-            believe this is a mistake, contact a Team Ekata administrator.
+            believe this is a mistake, contact a Team Ekatha administrator.
           </p>
           <a
             href="/login"
@@ -117,7 +117,7 @@ export default function DashboardLayout({
             children
           ) : (
             <NoAccess>
-              Your account isn&rsquo;t permitted to open this section. Ask a Team Ekata
+              Your account isn&rsquo;t permitted to open this section. Ask a Team Ekatha
               administrator if you need it — everything you can open is in the menu.
             </NoAccess>
           )}

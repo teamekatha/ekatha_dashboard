@@ -38,7 +38,7 @@ export default function OverviewPage() {
     <>
       <PageHeader
         title={`Welcome, ${user?.name?.split(" ")[0] ?? ""}`}
-        subtitle="A snapshot of the Team Ekata homepage content."
+        subtitle="A snapshot of the Team Ekatha homepage content."
       />
 
       {error && !data ? (
